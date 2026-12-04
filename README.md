@@ -19,6 +19,8 @@ make hooks                # install git pre-commit hooks (once)
 make check                # lint + type-check + tests
 make doctor               # startup self-check: validates config
 make dataset              # download SQuAD and build the 200-question eval dataset
+make up                   # start Postgres (+pgvector) and Redis in Docker
+make migrate              # create the database tables
 ```
 
 Run `make help` to list all commands.
@@ -31,4 +33,5 @@ Run `make help` to list all commands.
 | 1 | Project skeleton | ✅ |
 | 2 | Retrieval metrics (ir-measures) | ✅ |
 | 3 | Evaluation dataset (SQuAD) | ✅ |
-| 4–12 | Infra → RAG → Ragas → API → UI → production | ⏳ |
+| 4 | Docker, Postgres + pgvector, migrations | ✅ |
+| 5–12 | Embeddings → RAG → Ragas → API → UI → production | ⏳ |

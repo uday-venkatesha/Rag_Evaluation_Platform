@@ -4,10 +4,11 @@
 BACKEND := backend
 UV := cd $(BACKEND) && uv run
 
-.PHONY: help install lint format typecheck test test-integration check doctor hooks dataset
+.PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
+        up down migrate migration db-shell
 
 help:  ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
 
 install:  ## Create the virtualenv and install all deps from the lockfile
 	cd $(BACKEND) && uv sync
@@ -39,3 +40,20 @@ hooks:  ## Install git pre-commit hooks
 
 dataset:  ## Download SQuAD and build the evaluation dataset (200 questions, seed 42)
 	$(UV) python -m rag_eval.data.squad_loader --num-questions 200 --seed 42
+
+# ---------- Docker services & database (Phase 4) ----------
+
+up:  ## Start Postgres + Redis in Docker and wait until they are healthy
+	docker compose up -d --wait
+
+down:  ## Stop the Docker services (your data is kept)
+	docker compose down
+
+migrate:  ## Apply all database migrations (create/update tables)
+	cd $(BACKEND) && uv run alembic upgrade head
+
+migration:  ## Create a new migration from model changes: make migration m="add x column"
+	cd $(BACKEND) && uv run alembic revision --autogenerate -m "$(m)"
+
+db-shell:  ## Open a SQL prompt inside the database (type \q to quit)
+	docker compose exec postgres psql -U rag -d rag_eval

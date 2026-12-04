@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     langsmith_project: str = "rag-eval-dashboard"
 
     # ---- Database and queue (used from Phase 4) ------------------------------
-    database_url: str = "postgresql+psycopg://rag:rag@localhost:5432/rag_eval"
+    database_url: str = "postgresql+psycopg://rag:rag@localhost:5434/rag_eval"
     redis_url: str = "redis://localhost:6379/0"
 
     @model_validator(mode="after")
