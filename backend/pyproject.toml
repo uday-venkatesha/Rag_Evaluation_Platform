@@ -39,9 +39,11 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 # ---------- Pytest ----------
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+# `-m "not integration"`: skip slow tests that need internet/services. Run them with
+# `make test-integration`.
+addopts = "-ra --strict-markers -m 'not integration'"
 markers = [
-    "integration: needs running services (Postgres/Redis/OpenAI); skipped by default in unit runs",
+    "integration: needs internet or running services; skipped by `make test`",
 ]
 
 # ---------- Mypy: static type checking ----------

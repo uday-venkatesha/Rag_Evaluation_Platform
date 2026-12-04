@@ -4,7 +4,7 @@
 BACKEND := backend
 UV := cd $(BACKEND) && uv run
 
-.PHONY: help install lint format typecheck test check doctor hooks
+.PHONY: help install lint format typecheck test test-integration check doctor hooks dataset
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -26,6 +26,9 @@ typecheck:  ## Static type checking with mypy
 test:  ## Run unit tests
 	$(UV) pytest
 
+test-integration:  ## Run slow tests that need internet/services (e.g. real SQuAD download)
+	$(UV) pytest -m integration
+
 check: lint typecheck test  ## Everything CI runs: lint + types + tests
 
 doctor:  ## Startup self-check: loads .env and prints a safe config summary
@@ -33,3 +36,6 @@ doctor:  ## Startup self-check: loads .env and prints a safe config summary
 
 hooks:  ## Install git pre-commit hooks
 	$(UV) pre-commit install
+
+dataset:  ## Download SQuAD and build the evaluation dataset (200 questions, seed 42)
+	$(UV) python -m rag_eval.data.squad_loader --num-questions 200 --seed 42
