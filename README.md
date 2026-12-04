@@ -1,0 +1,32 @@
+# RAG Evaluation Dashboard
+
+Measure the quality of a Retrieval-Augmented Generation (RAG) system:
+
+- **Retrieval:** Recall@K, MRR, nDCG (via `ir-measures`)
+- **Generation:** Faithfulness, Answer Relevance (via `Ragas`)
+- **Observability:** traces and experiments (via `LangSmith`)
+
+Built in phases as a learning project. See `docs/learning/` for the what and why of every phase.
+
+## Quick start (backend)
+
+Prerequisites: [uv](https://docs.astral.sh/uv/), Python 3.11, Docker (from Phase 4).
+
+```bash
+cp .env.example .env      # then put your real OPENAI_API_KEY in .env
+make install              # create .venv and install locked dependencies
+make hooks                # install git pre-commit hooks (once)
+make check                # lint + type-check + tests
+make doctor               # startup self-check: validates config
+```
+
+Run `make help` to list all commands.
+
+## Project status
+
+| Phase | Topic | Status |
+|---|---|---|
+| 0 | Metrics by hand | ✅ |
+| 1 | Project skeleton | ✅ |
+| 2 | Retrieval metrics (ir-measures) | ⏳ |
+| 3–12 | Dataset → infra → RAG → Ragas → API → UI → production | ⏳ |
