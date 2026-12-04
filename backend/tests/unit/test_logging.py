@@ -1,4 +1,11 @@
-"""In production mode, logs must be machine-readable JSON with our fields intact."""
+"""
+Tests for logging_config.py
+
+In production, every log line must be valid JSON that contains our fields,
+so that log tools can search it.
+
+`capsys` is a pytest helper that captures what the code prints to the screen.
+"""
 
 import json
 

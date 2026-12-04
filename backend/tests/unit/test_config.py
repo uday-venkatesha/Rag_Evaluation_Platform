@@ -1,4 +1,13 @@
-"""Config behaves the way production needs it to: loads from env, fails loudly, hides secrets."""
+"""
+Tests for config.py
+
+We check the things production needs from settings:
+  - they load from environment variables and from the .env file,
+  - a missing or wrong setting stops the app with a CLEAR message,
+  - the API key is never shown when printed.
+
+The fake key below is not real, so tests can never spend money.
+"""
 
 from pathlib import Path
 
@@ -10,6 +19,7 @@ FAKE_KEY = "sk-test-not-a-real-key"
 
 
 def test_loads_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    # `monkeypatch.setenv` sets an environment variable just for this test.
     monkeypatch.setenv("OPENAI_API_KEY", FAKE_KEY)
     monkeypatch.setenv("LLM_MODEL", "some-other-model")
 
@@ -21,6 +31,7 @@ def test_loads_from_environment(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_loads_from_dotenv_file(tmp_path: Path) -> None:
+    # Write a small .env file into the test's temporary folder.
     (tmp_path / ".env").write_text(f"OPENAI_API_KEY={FAKE_KEY}\nAPP_ENV=test\n")
 
     settings = get_settings()
@@ -29,6 +40,8 @@ def test_loads_from_dotenv_file(tmp_path: Path) -> None:
 
 
 def test_missing_required_key_fails_with_clear_message() -> None:
+    # No OPENAI_API_KEY is set, so loading must fail.
+    # `pytest.raises` checks that the code inside DOES raise this error.
     with pytest.raises(ConfigError) as exc_info:
         get_settings()
 

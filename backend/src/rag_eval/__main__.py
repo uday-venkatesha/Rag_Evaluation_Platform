@@ -1,8 +1,14 @@
-"""`python -m rag_eval`: a startup self-check.
+"""
+Startup self-check. Run it with:   python -m rag_eval   (or:  make doctor)
 
-Loads config, sets up logging and prints a safe summary. If config is broken it exits
-with code 1 and a clear message. This is the same "fail fast" check every real service
-should run at boot.
+WHAT IT DOES
+------------
+1. Loads the settings from .env (and checks they are valid).
+2. Sets up logging.
+3. Prints a short, SAFE summary (the API key is shown as **********).
+
+If the settings are broken, it prints a clear error and exits with code 1.
+(Exit code 0 = success, anything else = failure. Scripts and CI rely on this.)
 """
 
 import sys
@@ -13,14 +19,19 @@ from rag_eval.logging_config import configure_logging, get_logger
 
 
 def main() -> int:
+    # Step 1: load settings. If something is wrong, show the message and stop.
     try:
         settings = get_settings()
-    except ConfigError as exc:
-        print(f"[config error] {exc}", file=sys.stderr)
+    except ConfigError as error:
+        print(f"[config error] {error}", file=sys.stderr)
         return 1
 
-    configure_logging(settings.log_level, json_logs=settings.app_env == "prod")
+    # Step 2: set up logging. In production we print JSON; otherwise readable text.
+    use_json = settings.app_env == "prod"
+    configure_logging(settings.log_level, json_logs=use_json)
     log = get_logger(__name__)
+
+    # Step 3: print a summary. str(SecretStr) gives "**********", never the real key.
     log.info(
         "startup_check_ok",
         version=__version__,
@@ -28,10 +39,12 @@ def main() -> int:
         llm_model=settings.llm_model,
         embedding_model=settings.embedding_model,
         langsmith_tracing=settings.langsmith_tracing,
-        openai_api_key=str(settings.openai_api_key),  # prints '**********', never the key
+        openai_api_key=str(settings.openai_api_key),
     )
     return 0
 
 
+# This block only runs when the file is started directly (python -m rag_eval),
+# not when another file imports it.
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
