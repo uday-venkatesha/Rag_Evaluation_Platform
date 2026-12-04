@@ -28,5 +28,5 @@ Run `make help` to list all commands.
 |---|---|---|
 | 0 | Metrics by hand | ✅ |
 | 1 | Project skeleton | ✅ |
-| 2 | Retrieval metrics (ir-measures) | ⏳ |
+| 2 | Retrieval metrics (ir-measures) | ✅ |
 | 3–12 | Dataset → infra → RAG → Ragas → API → UI → production | ⏳ |
