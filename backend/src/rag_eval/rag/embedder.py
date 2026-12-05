@@ -16,11 +16,10 @@ THREE PRODUCTION HABITS IN THIS FILE
 1. BATCHING: we send up to 100 texts in ONE request, instead of 100 requests.
    Far fewer round trips over the internet = much faster.
 
-2. RETRIES WITH BACKOFF: calls over the internet sometimes fail for temporary
-   reasons ("too many requests", a network hiccup, a server error). Instead of
-   crashing, we wait and try again: 1s, 2s, 4s, 8s... ("exponential backoff"),
-   giving the service time to recover. Permanent errors (e.g. a wrong API key)
-   are NOT retried, because trying again would never help.
+2. RETRIES WITH BACKOFF: temporary failures ("too many requests", a network
+   hiccup) are retried with growing waits: 1s, 2s, 4s... Permanent errors (e.g. a
+   wrong API key) are not. The rules live in openai_utils.py, shared with the
+   answer generator.
 
 3. COST TRACKING: OpenAI tells us how many tokens each request used.
    We add them up so every ingestion reports what it cost.
@@ -30,34 +29,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import openai
-from tenacity import (
-    retry,
-    retry_if_exception_type,
-    stop_after_attempt,
-    wait_exponential,
-)
 
-from rag_eval.logging_config import get_logger
-
-log = get_logger(__name__)
+from rag_eval.openai_utils import embedding_cost_usd, retry_on_temporary_errors
 
 # How many texts to send in one request. (OpenAI allows up to 2,048 per request,
 # but smaller batches mean less work is lost if one request fails.)
 BATCH_SIZE = 100
-
-# US dollars per 1 million tokens. Check https://openai.com/api/pricing if these change.
-PRICE_PER_MILLION_TOKENS = {
-    "text-embedding-3-small": 0.02,
-    "text-embedding-3-large": 0.13,
-}
-
-# The temporary errors that are worth retrying.
-TEMPORARY_ERRORS = (
-    openai.RateLimitError,  # "too many requests, slow down"
-    openai.APIConnectionError,  # network problem
-    openai.APITimeoutError,  # the request took too long
-    openai.InternalServerError,  # a problem on OpenAI's side
-)
 
 
 @dataclass
@@ -70,8 +47,7 @@ class EmbeddingResult:
 
 def estimate_cost_usd(total_tokens: int, model: str) -> float:
     """Dollars for a number of tokens. Unknown model -> 0.0 (we just can't tell)."""
-    price = PRICE_PER_MILLION_TOKENS.get(model, 0.0)
-    return total_tokens / 1_000_000 * price
+    return embedding_cost_usd(total_tokens, model)
 
 
 def estimate_tokens(texts: list[str]) -> int:
@@ -83,16 +59,6 @@ def estimate_tokens(texts: list[str]) -> int:
     for text in texts:
         total_characters += len(text)
     return total_characters // 4
-
-
-def _log_retry(retry_state: Any) -> None:
-    """Called by tenacity before it waits and tries again."""
-    error = retry_state.outcome.exception()
-    log.warning(
-        "embedding_request_retry",
-        attempt=retry_state.attempt_number,
-        error=type(error).__name__,
-    )
 
 
 class Embedder:
@@ -136,16 +102,9 @@ class Embedder:
 
         return EmbeddingResult(vectors=all_vectors, total_tokens=total_tokens)
 
-    # The retry policy, written as a "decorator" (the @ line above the function):
-    #   retry only TEMPORARY_ERRORS, at most 5 attempts, waiting 1s, 2s, 4s... (max 30s),
-    #   log before each wait, and if all attempts fail, raise the last error.
-    @retry(
-        retry=retry_if_exception_type(TEMPORARY_ERRORS),
-        stop=stop_after_attempt(5),
-        wait=wait_exponential(multiplier=1, min=1, max=30),
-        before_sleep=_log_retry,
-        reraise=True,
-    )
+    # The retry policy (see openai_utils.py): retry temporary errors with growing waits,
+    # at most 5 attempts. Written as a "decorator": the @ line above the function.
+    @retry_on_temporary_errors
     def _embed_one_batch(self, texts: list[str]) -> tuple[list[list[float]], int]:
         """ONE request to OpenAI for up to BATCH_SIZE texts."""
         response = self.client.embeddings.create(model=self.model, input=texts)

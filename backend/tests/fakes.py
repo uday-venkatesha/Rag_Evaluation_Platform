@@ -41,3 +41,29 @@ class FakeOpenAI:
         items.reverse()  # OpenAI doesn't promise the order: make sure we sort by index
 
         return SimpleNamespace(data=items, usage=SimpleNamespace(total_tokens=len(input) * 10))
+
+
+class FakeChatOpenAI:
+    """
+    Pretends to be `openai.OpenAI` for chat. Supports
+    `client.chat.completions.create(model=, messages=, temperature=)`.
+
+    answer:          what the "model" replies, every time.
+    errors_to_raise: errors to raise on the first calls, to test retrying.
+    """
+
+    def __init__(self, answer: str = "  Paris.  ", errors_to_raise: list[Exception] | None = None):
+        self.answer = answer
+        self.errors_to_raise = errors_to_raise or []
+        self.calls: list[dict[str, Any]] = []  # every request we received
+        # So that `client.chat.completions.create(...)` works:
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+    def create(self, model: str, messages: list[dict[str, str]], temperature: float) -> Any:
+        self.calls.append({"model": model, "messages": messages, "temperature": temperature})
+        if self.errors_to_raise:
+            raise self.errors_to_raise.pop(0)
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=self.answer))],
+            usage=SimpleNamespace(prompt_tokens=1000, completion_tokens=100),
+        )

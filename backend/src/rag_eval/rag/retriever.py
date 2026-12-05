@@ -26,11 +26,23 @@ If we didn't merge, the same document would take up two of the top-K places
 and push other documents out, and the metrics would be wrong.
 """
 
+from dataclasses import dataclass
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from rag_eval.db import models
 from rag_eval.rag.embedder import Embedder
+
+
+@dataclass
+class RetrievedChunk:
+    """One piece of text found by the search (what the LLM gets to read)."""
+
+    doc_id: str
+    chunk_index: int
+    text: str
+    distance: float  # cosine distance to the question: smaller = closer in meaning
 
 
 class CollectionNotReadyError(Exception):
@@ -39,11 +51,17 @@ class CollectionNotReadyError(Exception):
 
 class VectorRetriever:
     """
-    Semantic search over one collection.
+    Semantic search over one collection. Two ways to use the same search:
 
-        retriever = VectorRetriever(session, "squad-...__size500-overlap50__...", embedder)
-        retriever.retrieve("Who wrote Hamlet?", top_k=5)
-        -> ["doc-012-003", "doc-012-007", ...]   (best first)
+        retriever = VectorRetriever(session, "squad-...__size200-overlap20__...", embedder)
+
+        # For GRADING: ranked DOCUMENT ids (chunks merged, compared with the answer key)
+        retriever.retrieve("Who wrote Hamlet?", top_k=10)
+        -> ["doc-012-003", "doc-012-007", ...]
+
+        # For ANSWERING: the best CHUNKS, with their text (given to the LLM)
+        retriever.retrieve_chunks_by_vector(question_vector, top_k=5)
+        -> [RetrievedChunk(doc_id="doc-012-003", chunk_index=1, text="...", distance=0.41), ...]
     """
 
     def __init__(self, session: Session, collection_name: str, embedder: Embedder) -> None:
@@ -117,3 +135,32 @@ class VectorRetriever:
         for doc_id, _distance in self.session.execute(query):
             doc_ids.append(doc_id)
         return doc_ids
+
+    def retrieve_chunks_by_vector(
+        self, question_vector: list[float], top_k: int
+    ) -> list[RetrievedChunk]:
+        """
+        The `top_k` closest CHUNKS (not merged), with their text, for the LLM to read.
+
+        Here we do NOT merge by document: if two pieces of the same paragraph are both
+        relevant, the LLM should read both.
+        """
+        distance = models.Chunk.embedding.cosine_distance(question_vector).label("distance")
+        query = (
+            select(models.Chunk.doc_id, models.Chunk.chunk_index, models.Chunk.text, distance)
+            .where(models.Chunk.collection_id == self.collection.id)
+            .order_by(distance, models.Chunk.id)  # ties broken by id: repeatable
+            .limit(top_k)
+        )
+
+        chunks = []
+        for doc_id, chunk_index, text, chunk_distance in self.session.execute(query):
+            chunks.append(
+                RetrievedChunk(
+                    doc_id=doc_id,
+                    chunk_index=chunk_index,
+                    text=text,
+                    distance=float(chunk_distance),
+                )
+            )
+        return chunks

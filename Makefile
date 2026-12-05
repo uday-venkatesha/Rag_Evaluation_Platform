@@ -13,7 +13,7 @@ UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
         up down migrate migration db-shell ingest ingest-dry-run \
-        eval-retrieval results
+        eval-retrieval results ask ask-sample
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -81,3 +81,11 @@ eval-retrieval:  ## Measure search quality: Recall@K, MRR, nDCG (RETRIEVER=vecto
 
 results:  ## Compare all retrieval experiments run so far
 	$(UV) python -m rag_eval.evaluation.retrieval_eval --compare
+
+# ---------- Generation (Phase 7) ----------
+
+ask:  ## Ask the RAG pipeline your own question: make ask Q="Who won Super Bowl 50?"
+	$(UV) python -m rag_eval.rag.pipeline --question "$(Q)" --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)
+
+ask-sample:  ## Ask N dataset questions and compare with gold answers: make ask-sample N=5
+	$(UV) python -m rag_eval.rag.pipeline --sample $(or $(N),5) --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)

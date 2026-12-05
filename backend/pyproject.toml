@@ -6,6 +6,7 @@ requires-python = ">=3.11,<3.13"
 dependencies = [
     "alembic>=1.13",
     "ir-measures>=0.4.3",
+    "langsmith>=0.3",
     "openai>=1.50",
     "pgvector>=0.3",
     "psycopg[binary]>=3.2",
@@ -58,6 +59,11 @@ pythonpath = ["."]
 addopts = "-ra --strict-markers -m 'not integration'"
 markers = [
     "integration: needs internet or running services; skipped by `make test`",
+]
+filterwarnings = [
+    # Raised INSIDE the langsmith library (its wrappers package imports one of its own
+    # deprecated modules). Not our code, nothing for us to fix.
+    "ignore:langsmith.wrappers._openai_agents is deprecated:DeprecationWarning",
 ]
 
 # ---------- Mypy: static type checking ----------

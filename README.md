@@ -25,6 +25,8 @@ make ingest-dry-run       # predict chunks/tokens/cost (free)
 make ingest               # chunk + embed documents into Postgres (~$0.01)
 make eval-retrieval       # measure search quality: Recall@K, MRR, nDCG
 make results              # compare all retrieval experiments
+make ask Q="..."          # ask the RAG pipeline a question (traced in LangSmith if enabled)
+make ask-sample N=5       # ask 5 dataset questions, compare with gold answers
 ```
 
 Run `make help` to list all commands.
@@ -40,4 +42,5 @@ Run `make help` to list all commands.
 | 4 | Docker, Postgres + pgvector, migrations | ✅ |
 | 5 | Ingestion: chunking + OpenAI embeddings | ✅ |
 | 6 | Retriever + first evaluation (vector vs BM25, chunk sizes) | ✅ |
-| 7–12 | Generation + LangSmith → Ragas → runner → API → UI → production | ⏳ |
+| 7 | Generation (GPT) + LangSmith tracing | ✅ |
+| 8–12 | Ragas → runner → API → UI → production | ⏳ |
