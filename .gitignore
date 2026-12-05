@@ -18,6 +18,7 @@ build/
 data/raw/
 data/cache/
 data/datasets/
+data/results/
 
 # --- Frontend (Phase 11) ---
 node_modules/

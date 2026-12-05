@@ -23,6 +23,8 @@ make up                   # start Postgres (+pgvector) and Redis in Docker
 make migrate              # create the database tables
 make ingest-dry-run       # predict chunks/tokens/cost (free)
 make ingest               # chunk + embed documents into Postgres (~$0.01)
+make eval-retrieval       # measure search quality: Recall@K, MRR, nDCG
+make results              # compare all retrieval experiments
 ```
 
 Run `make help` to list all commands.
@@ -37,4 +39,5 @@ Run `make help` to list all commands.
 | 3 | Evaluation dataset (SQuAD) | ✅ |
 | 4 | Docker, Postgres + pgvector, migrations | ✅ |
 | 5 | Ingestion: chunking + OpenAI embeddings | ✅ |
-| 6–12 | Retriever → RAG → Ragas → API → UI → production | ⏳ |
+| 6 | Retriever + first evaluation (vector vs BM25, chunk sizes) | ✅ |
+| 7–12 | Generation + LangSmith → Ragas → runner → API → UI → production | ⏳ |

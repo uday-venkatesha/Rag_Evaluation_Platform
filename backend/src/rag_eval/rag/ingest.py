@@ -268,8 +268,8 @@ def dry_run(dataset: EvalDataset, chunk_size: int, chunk_overlap: int, model: st
 def main() -> None:
     parser = argparse.ArgumentParser(description="Chunk, embed and store the documents.")
     parser.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET_DIR)
-    parser.add_argument("--chunk-size", type=int, default=500)
-    parser.add_argument("--chunk-overlap", type=int, default=50)
+    parser.add_argument("--chunk-size", type=int, default=200)
+    parser.add_argument("--chunk-overlap", type=int, default=20)
     parser.add_argument("--dry-run", action="store_true", help="only predict the cost")
     args = parser.parse_args()
 

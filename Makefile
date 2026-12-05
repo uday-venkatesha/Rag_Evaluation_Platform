@@ -3,13 +3,17 @@
 
 BACKEND := backend
 
-# Chunking settings for ingestion. Change them per run: make ingest CHUNK_SIZE=300
-CHUNK_SIZE ?= 500
-CHUNK_OVERLAP ?= 50
+# Chunking settings. 200/20 won the Phase 6 experiment (see docs/learning/phase-06-retrieval-eval.md).
+# Change them per run: make ingest CHUNK_SIZE=300 CHUNK_OVERLAP=30
+CHUNK_SIZE ?= 200
+CHUNK_OVERLAP ?= 20
+# Which search to evaluate: vector (semantic) or bm25 (keywords). make eval-retrieval RETRIEVER=bm25
+RETRIEVER ?= vector
 UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
-        up down migrate migration db-shell ingest ingest-dry-run
+        up down migrate migration db-shell ingest ingest-dry-run \
+        eval-retrieval results
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -69,3 +73,11 @@ ingest-dry-run:  ## Predict chunks, tokens and cost of ingestion (free: no OpenA
 
 ingest:  ## Chunk + embed the documents into Postgres (costs ~$0.01; safe to re-run)
 	$(UV) python -m rag_eval.rag.ingest --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)
+
+# ---------- Retrieval evaluation (Phase 6) ----------
+
+eval-retrieval:  ## Measure search quality: Recall@K, MRR, nDCG (RETRIEVER=vector|bm25)
+	$(UV) python -m rag_eval.evaluation.retrieval_eval --retriever $(RETRIEVER) --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)
+
+results:  ## Compare all retrieval experiments run so far
+	$(UV) python -m rag_eval.evaluation.retrieval_eval --compare

@@ -15,7 +15,7 @@
 | Word | Meaning |
 |---|---|
 | **Ingestion** | Loading data into a system so it can be used. Here: documents → chunks → embeddings → database |
-| **Chunk** | A piece of a document, at most `chunk_size` characters (default 500) |
+| **Chunk** | A piece of a document, at most `chunk_size` characters (500 here; Phase 6 measured 200 as better and made it the default) |
 | **Overlap** | Characters shared by neighbouring chunks (default 50), so a sentence cut at a border is still whole somewhere |
 | **Embedding** | 1,536 numbers capturing the meaning of a chunk |
 | **Token** | The unit OpenAI counts and charges for (~4 characters of English) |
