@@ -2,10 +2,14 @@
 # The commands are identical locally and in CI, so "works on my machine" == "works in CI".
 
 BACKEND := backend
+
+# Chunking settings for ingestion. Change them per run: make ingest CHUNK_SIZE=300
+CHUNK_SIZE ?= 500
+CHUNK_OVERLAP ?= 50
 UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
-        up down migrate migration db-shell
+        up down migrate migration db-shell ingest ingest-dry-run
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -57,3 +61,11 @@ migration:  ## Create a new migration from model changes: make migration m="add 
 
 db-shell:  ## Open a SQL prompt inside the database (type \q to quit)
 	docker compose exec postgres psql -U rag -d rag_eval
+
+# ---------- Ingestion (Phase 5) ----------
+
+ingest-dry-run:  ## Predict chunks, tokens and cost of ingestion (free: no OpenAI, no database)
+	$(UV) python -m rag_eval.rag.ingest --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP) --dry-run
+
+ingest:  ## Chunk + embed the documents into Postgres (costs ~$0.01; safe to re-run)
+	$(UV) python -m rag_eval.rag.ingest --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)

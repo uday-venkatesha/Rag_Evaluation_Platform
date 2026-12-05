@@ -6,42 +6,24 @@ Integration tests for the database (needs Postgres running).
     make test-integration    # run these tests
 
 Every test runs inside a transaction that is UNDONE (rolled back) at the end,
-so the tests never leave junk data in your database.
+so the tests never leave junk data in your database (see conftest.py).
 """
 
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from rag_eval.db.models import EMBEDDING_DIMENSIONS, Chunk, Collection, Document
-from rag_eval.db.session import get_engine
 
 BACKEND_DIR = Path(__file__).parents[2]  # .../backend
 
 
-@pytest.fixture
-def db_session(monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
-    # Our settings need an OpenAI key to load. A fake one is fine: we never call OpenAI here.
-    # DATABASE_URL is not set, so the default (localhost:5434, our Docker Postgres) is used.
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-not-real")
-
-    # Give a clear message if the database is not running.
-    try:
-        with get_engine().connect() as connection:
-            connection.execute(text("SELECT 1"))
-    except Exception as error:
-        pytest.fail(f"Cannot reach Postgres. Start it with `make up`. ({error})")
-
-    session = Session(get_engine())
-    yield session  # <- the test runs here
-    session.rollback()  # undo everything the test did
-    session.close()
+# The `db_session` fixture is in conftest.py (shared with the ingestion tests).
 
 
 def make_vector(x: float, y: float) -> list[float]:
