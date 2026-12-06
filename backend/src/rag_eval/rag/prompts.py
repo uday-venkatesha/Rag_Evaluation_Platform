@@ -39,13 +39,17 @@ class PromptTemplate:
     user: str  # contains {context} and {question}, filled in by build_messages()
 
 
+# The exact sentence the LLM must reply when the context doesn't contain the answer.
+# The evaluation (Phase 8) looks for it, to count "refusals" separately.
+REFUSAL_ANSWER = "I don't know based on the provided context."
+
 PROMPTS = {
     "v1": PromptTemplate(
         version="v1",
         system=(
             "You answer questions using ONLY the context below. "
             "If the context does not contain the answer, reply exactly: "
-            '"I don\'t know based on the provided context." '
+            f'"{REFUSAL_ANSWER}" '
             "Keep the answer short: one sentence."
         ),
         user="Context:\n{context}\n\nQuestion: {question}",

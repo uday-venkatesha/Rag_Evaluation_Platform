@@ -12,6 +12,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "ragas>=0.2",
     "sqlalchemy>=2.0",
     "structlog>=24.1",
     "tenacity>=8.2",
@@ -64,6 +65,8 @@ filterwarnings = [
     # Raised INSIDE the langsmith library (its wrappers package imports one of its own
     # deprecated modules). Not our code, nothing for us to fix.
     "ignore:langsmith.wrappers._openai_agents is deprecated:DeprecationWarning",
+    # Raised INSIDE ragas (it imports an old langchain package we don't use).
+    "ignore:`langchain-community` is being sunset:DeprecationWarning",
 ]
 
 # ---------- Mypy: static type checking ----------

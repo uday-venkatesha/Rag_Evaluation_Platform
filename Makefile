@@ -13,7 +13,7 @@ UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
         up down migrate migration db-shell ingest ingest-dry-run \
-        eval-retrieval results ask ask-sample
+        eval-retrieval results ask ask-sample eval-generation
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -89,3 +89,6 @@ ask:  ## Ask the RAG pipeline your own question: make ask Q="Who won Super Bowl 
 
 ask-sample:  ## Ask N dataset questions and compare with gold answers: make ask-sample N=5
 	$(UV) python -m rag_eval.rag.pipeline --sample $(or $(N),5) --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)
+
+eval-generation:  ## Judge answer quality with Ragas: faithfulness + relevancy (N=20, ~$0.02)
+	$(UV) python -m rag_eval.evaluation.generation_eval --sample $(or $(N),20) --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)

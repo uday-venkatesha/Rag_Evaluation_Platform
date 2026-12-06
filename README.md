@@ -27,6 +27,7 @@ make eval-retrieval       # measure search quality: Recall@K, MRR, nDCG
 make results              # compare all retrieval experiments
 make ask Q="..."          # ask the RAG pipeline a question (traced in LangSmith if enabled)
 make ask-sample N=5       # ask 5 dataset questions, compare with gold answers
+make eval-generation      # judge 20 answers with Ragas: faithfulness + relevancy (~$0.01)
 ```
 
 Run `make help` to list all commands.
@@ -43,4 +44,5 @@ Run `make help` to list all commands.
 | 5 | Ingestion: chunking + OpenAI embeddings | ✅ |
 | 6 | Retriever + first evaluation (vector vs BM25, chunk sizes) | ✅ |
 | 7 | Generation (GPT) + LangSmith tracing | ✅ |
-| 8–12 | Ragas → runner → API → UI → production | ⏳ |
+| 8 | Generation metrics with Ragas (faithfulness, answer relevancy) | ✅ |
+| 9–12 | Runner → API → UI → production | ⏳ |
