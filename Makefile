@@ -13,7 +13,7 @@ UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
         up down migrate migration db-shell ingest ingest-dry-run \
-        eval-retrieval results ask ask-sample eval-generation eval runs compare resume
+        eval-retrieval results ask ask-sample eval-generation eval runs compare resume api worker
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -104,3 +104,9 @@ compare:  ## Compare two runs: make compare A=3f2a B=8c1d (id prefixes from `mak
 
 resume:  ## Continue an interrupted run: make resume RUN=3f2a
 	$(UV) python -m rag_eval.evaluation.runner resume $(RUN)
+
+api:  ## Start the web API (docs at http://localhost:8001/docs); needs `make up`
+	$(UV) uvicorn rag_eval.api.main:app --reload --port 8001
+
+worker:  ## Start the background worker that executes queued runs; needs `make up`
+	$(UV) arq rag_eval.worker.tasks.WorkerSettings

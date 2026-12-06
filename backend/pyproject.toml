@@ -5,6 +5,8 @@ description = "Backend for the RAG Evaluation Dashboard: retrieval + generation 
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "alembic>=1.13",
+    "arq>=0.28.0",
+    "fastapi>=0.165.2",
     "ir-measures>=0.4.3",
     "langsmith>=0.3",
     "openai>=1.50",
@@ -17,6 +19,7 @@ dependencies = [
     "sqlalchemy>=2.0",
     "structlog>=24.1",
     "tenacity>=8.2",
+    "uvicorn[standard]>=0.55.0",
 ]
 
 # Dev-only tools: never installed in the production image.
@@ -27,6 +30,7 @@ dev = [
     "mypy>=1.10",
     "pre-commit>=3.7",
     "types-pyyaml>=6.0.12.20261122",
+    "httpx>=0.29.0",
 ]
 
 [build-system]
@@ -51,6 +55,11 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
 [tool.ruff.lint.isort]
 # Our folder named `alembic/` confuses import sorting; tell it alembic is a library.
 known-third-party = ["alembic"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's way of declaring dependencies, `session = Depends(get_db)`, is a call in
+# a default value ON PURPOSE. Tell the "B008" check it's safe.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 # ---------- Pytest ----------
 [tool.pytest.ini_options]

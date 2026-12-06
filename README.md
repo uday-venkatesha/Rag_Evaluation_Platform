@@ -31,6 +31,8 @@ make eval-generation      # judge 20 answers with Ragas: faithfulness + relevanc
 make eval CONFIG=configs/baseline.yaml   # full run: all 5 metrics, saved in Postgres (~$0.15)
 make runs                 # list all runs and their scores
 make compare A=<id> B=<id>   # compare two runs, question by question
+make api                  # web API on http://localhost:8001/docs (start runs, read results)
+make worker               # background worker that executes queued runs
 ```
 
 Run `make help` to list all commands.
@@ -49,4 +51,5 @@ Run `make help` to list all commands.
 | 7 | Generation (GPT) + LangSmith tracing | ✅ |
 | 8 | Generation metrics with Ragas (faithfulness, answer relevancy) | ✅ |
 | 9 | Evaluation runner: configs → runs in Postgres, all 5 metrics, compare | ✅ |
-| 10–12 | API → UI → production | ⏳ |
+| 10 | FastAPI backend + Redis queue + background worker | ✅ |
+| 11–12 | React dashboard → production | ⏳ |

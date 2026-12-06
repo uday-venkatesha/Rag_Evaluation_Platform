@@ -341,7 +341,8 @@ def run_and_report(session: Session, run_id: str, settings: Settings) -> None:
     """Load everything a run needs, execute it, and print its report."""
     run = session.get(EvalRun, run_id)
     if run is None:
-        raise SystemExit(f"No run with id {run_id!r}")
+        # A normal error, not SystemExit: the worker (Phase 10) must survive this.
+        raise ValueError(f"No run with id {run_id!r}")
     config = RunConfig(**run.config)
     dataset = load_dataset(DATASETS_DIR / config.dataset)
     pipeline = build_pipeline(session, config, settings)
@@ -411,34 +412,75 @@ def print_run_list(session: Session) -> None:
         print(line + f"{'$' + format(run.cost_usd or 0, '.3f'):>9}")
 
 
-def print_comparison(session: Session, run_a: EvalRun, run_b: EvalRun) -> None:
-    """Averages side by side, then question by question: which got better or worse?"""
-    print(f"\nA = {run_a.id[:8]} '{run_a.name}'      B = {run_b.id[:8]} '{run_b.name}'")
-    print(f"{'metric':<22}{'A':>8}{'B':>8}{'B - A':>9}")
+# The per-question metrics used for "better on N / worse on M questions".
+PER_QUESTION = ["mrr", "faithfulness", "contains_gold_answer"]
+
+
+def compare_runs(session: Session, run_a: EvalRun, run_b: EvalRun) -> dict[str, Any]:
+    """
+    Compare two runs, as DATA (the command line prints it, the API returns it as JSON).
+
+    Returns:
+        metrics:       [{"name": "mrr", "a": 0.854, "b": 0.818, "delta": -0.036}, ...]
+        per_question:  {"mrr": {"better": 16, "worse": 32}, ...}   (B compared with A)
+        changed:       the questions where any PER_QUESTION metric changed
+        questions_in_both: how many questions both runs answered
+    """
     metrics_a = run_a.aggregate_metrics or {}
     metrics_b = run_b.aggregate_metrics or {}
+    metrics = []
     for name in HEADLINE:
         a, b = metrics_a.get(name), metrics_b.get(name)
-        delta = f"{b - a:+.3f}" if a is not None and b is not None else "-"
-        print(f"{name:<22}{show(a):>8}{show(b):>8}{delta:>9}")
+        delta = b - a if a is not None and b is not None else None
+        metrics.append({"name": name, "a": a, "b": b, "delta": delta})
 
     # Per question: the "is it real or luck?" check from Phase 6.
     results_a = {result.query_id: result.metrics for result in results_of(session, run_a.id)}
     results_b = {result.query_id: result.metrics for result in results_of(session, run_b.id)}
     shared = [query_id for query_id in results_a if query_id in results_b]
-    print(f"\nPer question ({len(shared)} questions in both runs):")
-    for name in ["mrr", "faithfulness", "contains_gold_answer"]:
-        better = worse = 0
-        for query_id in shared:
+
+    per_question = {}
+    for name in PER_QUESTION:
+        per_question[name] = {"better": 0, "worse": 0}
+
+    changed = []
+    for query_id in shared:
+        differences = {}
+        for name in PER_QUESTION:
             a = results_a[query_id].get(name)
             b = results_b[query_id].get(name)
-            if a is None or b is None:
-                continue  # not scored in one of the runs (e.g. a refusal)
+            if a is None or b is None or a == b:
+                continue  # not scored in one of the runs (e.g. a refusal), or no change
             if b > a:
-                better += 1
-            elif b < a:
-                worse += 1
-        print(f"  {name:<22} B better on {better:>3}, worse on {worse:>3}")
+                per_question[name]["better"] += 1
+            else:
+                per_question[name]["worse"] += 1
+            differences[name] = {"a": a, "b": b}
+        if differences:
+            changed.append({"query_id": query_id, "differences": differences})
+
+    return {
+        "run_a": run_a.id,
+        "run_b": run_b.id,
+        "metrics": metrics,
+        "per_question": per_question,
+        "changed": changed,
+        "questions_in_both": len(shared),
+    }
+
+
+def print_comparison(session: Session, run_a: EvalRun, run_b: EvalRun) -> None:
+    """Averages side by side, then question by question: which got better or worse?"""
+    comparison = compare_runs(session, run_a, run_b)
+    print(f"\nA = {run_a.id[:8]} '{run_a.name}'      B = {run_b.id[:8]} '{run_b.name}'")
+    print(f"{'metric':<22}{'A':>8}{'B':>8}{'B - A':>9}")
+    for row in comparison["metrics"]:
+        delta = f"{row['delta']:+.3f}" if row["delta"] is not None else "-"
+        print(f"{row['name']:<22}{show(row['a']):>8}{show(row['b']):>8}{delta:>9}")
+
+    print(f"\nPer question ({comparison['questions_in_both']} questions in both runs):")
+    for name, counts in comparison["per_question"].items():
+        print(f"  {name:<22} B better on {counts['better']:>3}, worse on {counts['worse']:>3}")
 
 
 # ===========================================================================
