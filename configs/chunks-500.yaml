@@ -1,0 +1,20 @@
+# Same as baseline.yaml, ONLY the chunk size changed (500 instead of 200).
+# Copy this file and change ONE setting to test an idea, e.g. configs/chunks-500.yaml.
+# Every setting and its meaning: backend/src/rag_eval/evaluation/run_config.py
+name: chunks-500
+description: 500-character chunks, to test whether the LLM needs more context (Phase 8 hint)
+
+dataset: squad-dev-200q-seed42
+sample: null            # null = all 200 questions; a number = only the first N
+
+chunk_size: 500
+chunk_overlap: 50
+embedding_model: text-embedding-3-small
+top_k_documents: 10     # documents ranked for Recall@K / MRR / nDCG
+context_chunks: 5       # chunks the LLM reads
+
+llm_model: gpt-4o-mini
+prompt_version: v1
+
+judge_model: gpt-4o-mini
+judge_concurrency: 8    # answers judged at the same time

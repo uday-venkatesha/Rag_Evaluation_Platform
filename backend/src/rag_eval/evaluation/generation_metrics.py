@@ -177,6 +177,7 @@ class GenerationScores:
     faithfulness: float | None  # None = not scored (refusal, or the judge couldn't)
     answer_relevancy: float | None
     refused: bool
+    error: str | None = None  # why the judge failed on this answer, if it did
 
 
 class GenerationJudge:
@@ -225,16 +226,45 @@ class GenerationJudge:
             refused=False,
         )
 
-    def score_many(self, items: list[JudgeInput]) -> list[GenerationScores]:
-        """Score a list of answers, one after the other, and return the scores in order."""
+    def score_many(
+        self, items: list[JudgeInput], max_concurrency: int = 1
+    ) -> list[GenerationScores]:
+        """
+        Score a list of answers and return the scores in the same order.
+
+        max_concurrency = how many answers are judged AT THE SAME TIME.
+            1 -> one after the other (slow: 200 answers x ~4 s = ~13 minutes)
+            8 -> 8 at once (~8x faster), but never more than 8 waiting on OpenAI.
+        Why a limit at all? Sending 200 at once would hit OpenAI's rate limit.
+
+        One answer that fails (e.g. the judge's reply can't be read) does NOT stop
+        the others: its scores are None and the reason is kept in `error`.
+        """
+        # A "semaphore" is like a car park with N spaces: a task must get a space
+        # before it may call OpenAI, and gives it back when done.
+        limit = asyncio.Semaphore(max_concurrency)
+        finished = 0
+
+        async def score_one(item: JudgeInput) -> GenerationScores:
+            nonlocal finished  # lets this inner function update the counter above
+            async with limit:
+                try:
+                    scores = await self.ascore(item)
+                except Exception as error:
+                    scores = GenerationScores(None, None, refused=False, error=repr(error))
+            finished += 1
+            print(f"  judged {finished}/{len(items)}", end="\r", flush=True)
+            return scores
 
         async def score_all() -> list[GenerationScores]:
-            results = []
-            for number, item in enumerate(items, start=1):
-                print(f"  judging {number}/{len(items)}...", end="\r", flush=True)
-                results.append(await self.ascore(item))
+            tasks = []
+            for item in items:
+                tasks.append(score_one(item))
+            # gather() runs all tasks (the semaphore keeps at most N busy at once)
+            # and returns their results IN THE ORIGINAL ORDER.
+            results = await asyncio.gather(*tasks)
             print()  # end the progress line
-            return results
+            return list(results)
 
         # asyncio.run starts the "async engine", runs score_all(), and stops it again.
         return asyncio.run(score_all())

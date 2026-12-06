@@ -1,0 +1,4 @@
+# A tiny, cheap run (5 questions, about $0.005) to check that everything works.
+name: smoke
+description: quick check that the whole runner works end to end
+sample: 5

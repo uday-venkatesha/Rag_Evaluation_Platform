@@ -28,6 +28,9 @@ make results              # compare all retrieval experiments
 make ask Q="..."          # ask the RAG pipeline a question (traced in LangSmith if enabled)
 make ask-sample N=5       # ask 5 dataset questions, compare with gold answers
 make eval-generation      # judge 20 answers with Ragas: faithfulness + relevancy (~$0.01)
+make eval CONFIG=configs/baseline.yaml   # full run: all 5 metrics, saved in Postgres (~$0.15)
+make runs                 # list all runs and their scores
+make compare A=<id> B=<id>   # compare two runs, question by question
 ```
 
 Run `make help` to list all commands.
@@ -45,4 +48,5 @@ Run `make help` to list all commands.
 | 6 | Retriever + first evaluation (vector vs BM25, chunk sizes) | ✅ |
 | 7 | Generation (GPT) + LangSmith tracing | ✅ |
 | 8 | Generation metrics with Ragas (faithfulness, answer relevancy) | ✅ |
-| 9–12 | Runner → API → UI → production | ⏳ |
+| 9 | Evaluation runner: configs → runs in Postgres, all 5 metrics, compare | ✅ |
+| 10–12 | API → UI → production | ⏳ |

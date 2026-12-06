@@ -13,7 +13,7 @@ UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
         up down migrate migration db-shell ingest ingest-dry-run \
-        eval-retrieval results ask ask-sample eval-generation
+        eval-retrieval results ask ask-sample eval-generation eval runs compare resume
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -92,3 +92,15 @@ ask-sample:  ## Ask N dataset questions and compare with gold answers: make ask-
 
 eval-generation:  ## Judge answer quality with Ragas: faithfulness + relevancy (N=20, ~$0.02)
 	$(UV) python -m rag_eval.evaluation.generation_eval --sample $(or $(N),20) --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)
+
+eval:  ## Run a full evaluation from a config: make eval CONFIG=configs/baseline.yaml
+	$(UV) python -m rag_eval.evaluation.runner run --config ../$(or $(CONFIG),configs/smoke.yaml)
+
+runs:  ## List all evaluation runs and their scores
+	$(UV) python -m rag_eval.evaluation.runner list
+
+compare:  ## Compare two runs: make compare A=3f2a B=8c1d (id prefixes from `make runs`)
+	$(UV) python -m rag_eval.evaluation.runner compare $(A) $(B)
+
+resume:  ## Continue an interrupted run: make resume RUN=3f2a
+	$(UV) python -m rag_eval.evaluation.runner resume $(RUN)

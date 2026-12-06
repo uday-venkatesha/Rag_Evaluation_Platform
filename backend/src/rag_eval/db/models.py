@@ -117,6 +117,7 @@ class EvalRun(Base):
     __tablename__ = "eval_runs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)  # a random unique id (UUID)
+    name: Mapped[str | None] = mapped_column(String(100))  # e.g. "baseline" (from the config)
     # One of: "queued", "running", "completed", "failed"
     status: Mapped[str] = mapped_column(String(20), default="queued")
     dataset_name: Mapped[str] = mapped_column(String(200))  # e.g. "squad-dev-200q-seed42"
@@ -126,6 +127,7 @@ class EvalRun(Base):
     config: Mapped[dict[str, Any]] = mapped_column(JSONB)
     aggregate_metrics: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # e.g. {"mrr": 0.76}
     error: Mapped[str | None] = mapped_column(Text)  # what went wrong, if the run failed
+    cost_usd: Mapped[float | None] = mapped_column()  # what the whole run cost (OpenAI)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -143,8 +145,13 @@ class EvalResult(Base):
 
     retrieved_doc_ids: Mapped[list[str]] = mapped_column(JSONB)  # search results, best first
     answer: Mapped[str | None] = mapped_column(Text)  # the AI's answer (from Phase 7)
+    # The chunks the AI read: [{"doc_id": ..., "chunk_index": ..., "text": ...}, ...]
+    contexts: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     metrics: Mapped[dict[str, Any]] = mapped_column(JSONB)  # e.g. {"recall@5": 1.0, "mrr": 0.5}
     latency_ms: Mapped[float | None] = mapped_column()  # how long this question took
+    cost_usd: Mapped[float | None] = mapped_column()  # answering + judging this question
+    trace_id: Mapped[str | None] = mapped_column(String(64))  # its LangSmith trace, if traced
+    error: Mapped[str | None] = mapped_column(Text)  # what went wrong for THIS question
 
     # Each question appears only once per run.
     __table_args__ = (UniqueConstraint("run_id", "query_id"),)
