@@ -28,6 +28,12 @@ class Health(BaseModel):
     queue: bool  # can we reach Redis?
 
 
+class Tracing(BaseModel):
+    enabled: bool  # is LangSmith tracing on?
+    # A link with "{trace_id}" to fill in, e.g. ".../r/{trace_id}?poll=true".
+    trace_url_template: str | None
+
+
 class Progress(BaseModel):
     answered: int  # questions with a saved result so far
     total: int  # questions in this run

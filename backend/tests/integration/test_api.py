@@ -15,7 +15,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from rag_eval.api.deps import get_configs_dir, get_datasets_dir, get_db, get_queue
+from rag_eval.api.deps import (
+    get_configs_dir,
+    get_datasets_dir,
+    get_db,
+    get_queue,
+    get_trace_url_template,
+)
 from rag_eval.api.main import app
 from rag_eval.data.dataset_files import save_dataset
 from rag_eval.db.models import Collection
@@ -24,6 +30,7 @@ from rag_eval.rag.ingest import collection_name
 from tests.integration.test_runner import DATASET, FakeJudge, FakePipeline
 
 REPO_CONFIGS = Path(__file__).parents[3] / "configs"
+TRACE_TEMPLATE = "https://smith.example/r/{trace_id}"
 
 # A valid request body: the test dataset, with settings whose collection we create.
 RUN_REQUEST = {"name": "api-test", "dataset": "test-runner", "chunk_size": 200, "chunk_overlap": 20}
@@ -66,6 +73,7 @@ def client(db_session: Session, queue: FakeQueue, tmp_path: Path) -> Iterator[Te
     app.dependency_overrides[get_queue] = lambda: queue
     app.dependency_overrides[get_datasets_dir] = lambda: tmp_path
     app.dependency_overrides[get_configs_dir] = lambda: REPO_CONFIGS
+    app.dependency_overrides[get_trace_url_template] = lambda: TRACE_TEMPLATE
     yield TestClient(app)  # (not `with TestClient(...)`: that would connect to real Redis)
     app.dependency_overrides.clear()
 
@@ -185,3 +193,11 @@ def test_datasets_and_config_presets_are_listed(client: TestClient) -> None:
     files = [preset["file"] for preset in presets]
     assert "baseline.yaml" in files
     assert "chunks-500.yaml" in files
+
+
+@pytest.mark.integration
+def test_tracing_tells_the_dashboard_how_to_link_traces(client: TestClient) -> None:
+    assert client.get("/tracing").json() == {
+        "enabled": True,
+        "trace_url_template": TRACE_TEMPLATE,
+    }

@@ -27,9 +27,11 @@ from pathlib import Path
 from fastapi import Request
 from sqlalchemy.orm import Session
 
+from rag_eval.config import get_settings
 from rag_eval.data.dataset_files import load_dataset
 from rag_eval.data.schemas import EvalDataset
 from rag_eval.db.session import session_scope
+from rag_eval.tracing import trace_url_template
 from rag_eval.worker.queue import JobQueue
 
 # Paths relative to backend/, where the API is started from.
@@ -62,3 +64,9 @@ def get_configs_dir() -> Path:
 def load_dataset_cached(dataset_dir: Path) -> EvalDataset:
     """Datasets never change once built, so we read each one from disk only once."""
     return load_dataset(dataset_dir)
+
+
+@lru_cache(maxsize=1)
+def get_trace_url_template() -> str | None:
+    """The LangSmith trace link template (looked up once, then remembered)."""
+    return trace_url_template(get_settings())

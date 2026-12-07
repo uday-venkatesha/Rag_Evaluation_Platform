@@ -35,6 +35,18 @@ make api                  # web API on http://localhost:8001/docs (start runs, r
 make worker               # background worker that executes queued runs
 ```
 
+## Quick start (dashboard)
+
+Prerequisites: Node.js 20+. Three terminals, after `make up`:
+
+```bash
+make api                  # terminal 1: the API
+make worker               # terminal 2: the worker
+make dashboard-install    # (once) install the dashboard's packages
+make dashboard            # terminal 3: open http://localhost:5173
+make dashboard-check      # lint + type-check + build the dashboard
+```
+
 Run `make help` to list all commands.
 
 ## Project status
@@ -52,4 +64,5 @@ Run `make help` to list all commands.
 | 8 | Generation metrics with Ragas (faithfulness, answer relevancy) | ✅ |
 | 9 | Evaluation runner: configs → runs in Postgres, all 5 metrics, compare | ✅ |
 | 10 | FastAPI backend + Redis queue + background worker | ✅ |
-| 11–12 | React dashboard → production | ⏳ |
+| 11 | React dashboard: runs, drill-down per question, compare, new run | ✅ |
+| 12 | Production: Docker, CI, quality gate | ⏳ |

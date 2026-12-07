@@ -54,3 +54,28 @@ def flush_traces() -> None:
     from langsmith.run_trees import get_cached_client
 
     get_cached_client().flush()
+
+
+def trace_url_template(settings: Settings) -> str | None:
+    """
+    The web address of a trace in the LangSmith website, with "{trace_id}" left
+    as a blank to fill in. The dashboard fills it in to link each question to its trace.
+
+        https://smith.langchain.com/o/<org id>/projects/p/<project id>/r/{trace_id}?poll=true
+
+    The org id and project id are looked up ONCE by asking LangSmith (one request).
+    Returns None if tracing is off or LangSmith can't be reached: then the
+    dashboard just shows the trace id without a link.
+    """
+    if not configure_tracing(settings):
+        return None
+    try:
+        from langsmith import Client
+
+        client = Client()
+        project = client.read_project(project_name=settings.langsmith_project)
+        # (_host_url is the website address, e.g. https://smith.langchain.com)
+        host = client._host_url
+        return f"{host}/o/{project.tenant_id}/projects/p/{project.id}/r/{{trace_id}}?poll=true"
+    except Exception:
+        return None

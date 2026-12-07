@@ -4,6 +4,7 @@ Small endpoints: health check, datasets and ready-made configs. (Phase 10)
     GET /health     are the database and the queue reachable?
     GET /datasets   which evaluation datasets exist
     GET /configs    the ready-made configs in configs/ (for the "new run" form)
+    GET /tracing    how to link to a LangSmith trace (for the dashboard)
 
 WHY A HEALTH ENDPOINT?
 ----------------------
@@ -24,9 +25,10 @@ from rag_eval.api.deps import (
     get_datasets_dir,
     get_db,
     get_queue,
+    get_trace_url_template,
     load_dataset_cached,
 )
-from rag_eval.api.schemas import ConfigPreset, DatasetInfo, Health
+from rag_eval.api.schemas import ConfigPreset, DatasetInfo, Health, Tracing
 from rag_eval.evaluation.run_config import load_run_config
 from rag_eval.worker.queue import JobQueue
 
@@ -78,3 +80,9 @@ def list_configs(configs_dir: Path = Depends(get_configs_dir)) -> list[ConfigPre
     for path in sorted(configs_dir.glob("*.yaml")):
         presets.append(ConfigPreset(file=path.name, config=load_run_config(path)))
     return presets
+
+
+@router.get("/tracing", response_model=Tracing)
+def tracing(template: str | None = Depends(get_trace_url_template)) -> Tracing:
+    """Is tracing on, and how to build a link to one question's trace."""
+    return Tracing(enabled=template is not None, trace_url_template=template)

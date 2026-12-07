@@ -13,7 +13,8 @@ UV := cd $(BACKEND) && uv run
 
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
         up down migrate migration db-shell ingest ingest-dry-run \
-        eval-retrieval results ask ask-sample eval-generation eval runs compare resume api worker
+        eval-retrieval results ask ask-sample eval-generation eval runs compare resume api worker \
+        dashboard-install dashboard dashboard-check
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -110,3 +111,14 @@ api:  ## Start the web API (docs at http://localhost:8001/docs); needs `make up`
 
 worker:  ## Start the background worker that executes queued runs; needs `make up`
 	$(UV) arq rag_eval.worker.tasks.WorkerSettings
+
+# ---------- Dashboard (Phase 11) ----------
+
+dashboard-install:  ## Install the dashboard's JavaScript packages (once; needs Node.js)
+	cd frontend && npm install
+
+dashboard:  ## Start the dashboard on http://localhost:5173 (needs `make api` and `make worker`)
+	cd frontend && npm run dev
+
+dashboard-check:  ## Lint, type-check and build the dashboard
+	cd frontend && npm run lint && npm run build
