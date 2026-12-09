@@ -49,19 +49,44 @@ jobs:
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         if: steps.key.outputs.present == 'true'
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         if: steps.key.outputs.present == 'true'
         with:
           version: "0.11.7"
           enable-cache: true
-      - name: Set up the database and the data
+      # Check the key BEFORE spending time (and money) on the rest. One free
+      # request ("list models"). The key itself is never printed.
+      - name: Check the OpenAI key works
         if: steps.key.outputs.present == 'true'
         run: |
-          cd backend && uv sync --frozen && uv run alembic upgrade head && cd ..
-          make dataset   # download SQuAD, build the 200 questions (seed 42)
-          make ingest    # chunk + embed the documents (200/20, the baseline)
+          case "$OPENAI_API_KEY" in
+            sk-*) ;;
+            *) echo "::error::The OPENAI_API_KEY secret should start with 'sk-'. Paste ONLY the key: no 'OPENAI_API_KEY=', no quotes."; exit 1 ;;
+          esac
+          if [ "$OPENAI_API_KEY" != "$(printf '%s' "$OPENAI_API_KEY" | tr -d '[:space:]')" ]; then
+            echo "::error::The OPENAI_API_KEY secret contains spaces or line breaks. Paste it again, without them."; exit 1
+          fi
+          status=$(curl -s -o /dev/null -w "%{http_code}" https://api.openai.com/v1/models \
+            -H "Authorization: Bearer $OPENAI_API_KEY")
+          case "$status" in
+            200) echo "OpenAI key OK." ;;
+            401) echo "::error::OpenAI says the key is INVALID (401). Is it revoked, or from another account? Create a new key and update the secret."; exit 1 ;;
+            403) echo "::error::OpenAI refused the key (403): the key's project may not have access. Check the key's permissions."; exit 1 ;;
+            429) echo "::error::OpenAI says: rate limit or NO CREDIT (429). Check billing at platform.openai.com."; exit 1 ;;
+            *)   echo "::error::Unexpected answer from OpenAI: HTTP $status."; exit 1 ;;
+          esac
+      # Separate steps, so GitHub shows exactly which one failed.
+      - name: Install and create the tables
+        if: steps.key.outputs.present == 'true'
+        run: cd backend && uv sync --frozen && uv run alembic upgrade head
+      - name: Build the dataset (download SQuAD)
+        if: steps.key.outputs.present == 'true'
+        run: make dataset
+      - name: Ingest (chunk + embed the documents, ~$0.01)
+        if: steps.key.outputs.present == 'true'
+        run: make ingest
       - name: Run the quality gate
         if: steps.key.outputs.present == 'true'
         run: make gate   # fails (red) if any limit is missed; the table is on the summary page
