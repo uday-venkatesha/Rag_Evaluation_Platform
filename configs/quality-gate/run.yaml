@@ -1,0 +1,6 @@
+# The run the quality gate does (Phase 12): the BASELINE settings, on 20 questions.
+# 20 questions: enough to catch a real drop, small enough to be cheap (~$0.015) and quick.
+# (This folder is not listed as a preset in the dashboard: it's for CI.)
+name: quality-gate
+description: CI quality gate, baseline settings on the first 20 questions
+sample: 20

@@ -25,6 +25,7 @@ the runner in a separate thread, where it has its own space.
 import asyncio
 from typing import Any, ClassVar
 
+import structlog
 from arq.connections import RedisSettings
 
 from rag_eval.config import get_settings
@@ -47,9 +48,18 @@ def run_evaluation_now(run_id: str) -> None:
 
 async def run_evaluation(ctx: dict[str, Any], run_id: str) -> str:
     """The job arq calls for each ticket. Its name must match RUN_EVALUATION_JOB."""
-    log.info("run_started", run_id=run_id)
-    await asyncio.to_thread(run_evaluation_now, run_id)
-    log.info("run_finished", run_id=run_id)
+    # "Correlation id": every log line written during this run, from ANY file
+    # (embedder, generator, judge...), automatically gets "run_id" added.
+    # Later you can ask your log tool: "show me everything about run 47434c8c".
+    # (asyncio.to_thread copies these bound fields into the thread too.)
+    with structlog.contextvars.bound_contextvars(run_id=run_id):
+        log.info("run_started")
+        try:
+            await asyncio.to_thread(run_evaluation_now, run_id)
+        except Exception:
+            log.exception("run_failed")
+            raise
+        log.info("run_finished")
     return run_id
 
 

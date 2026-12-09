@@ -1,0 +1,21 @@
+# The limits the quality gate checks (Phase 12).   make gate
+#
+# HOW THESE NUMBERS WERE CHOSEN
+# The baseline run scored, on these same first 20 questions:
+#     recall@5 0.95   mrr 0.80   faithfulness 0.875   answer_relevancy 0.76
+#     refusal_rate 0.20   contains_gold_answer 0.80
+# Each limit sits BELOW that, leaving room for normal wobble:
+#   - Retrieval (recall, mrr) is repeatable (same embeddings, same ranking),
+#     so its limits are fairly tight: 0.85 = at most 3 of 20 questions missed.
+#   - LLM-judged scores wobble from run to run (Phase 8), so they get more room.
+# If you IMPROVE the system, raise the limits, so the gate protects the new level.
+
+minimum:            # the score must be AT LEAST this
+  recall@5: 0.85
+  mrr: 0.70
+  faithfulness: 0.75
+  answer_relevancy: 0.65
+  contains_gold_answer: 0.65
+
+maximum:            # the score must be AT MOST this
+  refusal_rate: 0.35   # at most 7 of 20 "I don't know" answers

@@ -1,0 +1,67 @@
+# The evaluation quality gate on GitHub. (Phase 12)
+#
+# Unlike CI, this one calls OpenAI for real (about $0.03 per run: ~$0.01 to
+# embed the documents, ~$0.015 for the 20-question run), so it only runs:
+#   - when code that changes ANSWERS changes (the RAG code, evaluation, configs),
+#   - or when you start it by hand: GitHub -> Actions -> Quality gate -> Run workflow.
+#
+# It needs your OpenAI key as a GitHub "secret" (stored encrypted, never shown):
+#   GitHub repo -> Settings -> Secrets and variables -> Actions -> New repository secret
+#   Name: OPENAI_API_KEY
+# Without the secret, the job is skipped (with a note), not failed.
+
+name: Quality gate
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "backend/src/rag_eval/rag/**"
+      - "backend/src/rag_eval/evaluation/**"
+      - "backend/uv.lock"
+      - "configs/**"
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: rag
+          POSTGRES_PASSWORD: rag
+          POSTGRES_DB: rag_eval
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U rag -d rag_eval"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      LANGSMITH_TRACING: "false"
+    steps:
+      - name: Is the OpenAI key set?
+        id: key
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "No OPENAI_API_KEY secret: skipping the quality gate." >> "$GITHUB_STEP_SUMMARY"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+      - uses: astral-sh/setup-uv@v6
+        if: steps.key.outputs.present == 'true'
+        with:
+          version: "0.11.7"
+          enable-cache: true
+      - name: Set up the database and the data
+        if: steps.key.outputs.present == 'true'
+        run: |
+          cd backend && uv sync --frozen && uv run alembic upgrade head && cd ..
+          make dataset   # download SQuAD, build the 200 questions (seed 42)
+          make ingest    # chunk + embed the documents (200/20, the baseline)
+      - name: Run the quality gate
+        if: steps.key.outputs.present == 'true'
+        run: make gate   # fails (red) if any limit is missed; the table is on the summary page

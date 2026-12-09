@@ -8,9 +8,19 @@
 # SERVICES
 #   postgres  - our database. The "pgvector" image is Postgres + the pgvector add-on,
 #               which can store embeddings (lists of numbers) and find similar ones.
-#   redis     - a fast in-memory store. From Phase 10 it will be our job queue.
+#   redis     - a fast in-memory store, used as our job queue (Phase 10).
 #
-# (In Phase 12 we will add our own api, worker and frontend containers here too.)
+#   Our own app (Phase 12), only started with the "app" profile:  make stack
+#   migrate   - creates/updates the tables, then stops (a one-off job)
+#   api       - the web API          http://localhost:8001/docs
+#   worker    - executes queued runs
+#   frontend  - the dashboard        http://localhost:5173
+#
+# TWO WAYS TO WORK
+#   make up      Postgres + Redis only. You run the api/worker/dashboard yourself
+#                with `make api`, `make worker`, `make dashboard` (fast to change code).
+#   make stack   EVERYTHING in containers, exactly as it would run on a server.
+#   (Use one or the other: both use ports 8001 and 5173.)
 
 services:
   postgres:
@@ -44,6 +54,68 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # ---------- Our app (profile "app") ----------
+  # Settings shared by migrate, api and worker. ("&backend" names this block,
+  # and "<<: *backend" below reuses it, to avoid writing it three times.)
+  migrate: &backend
+    profiles: ["app"]
+    build: ./backend
+    image: rag-eval-backend
+    env_file: .env                # your keys (OpenAI, LangSmith)...
+    environment:                  # ...but these override .env: inside Docker, the
+      DATABASE_URL: postgresql+psycopg://rag:rag@postgres:5432/rag_eval   # database is
+      REDIS_URL: redis://redis:6379/0                                     # "postgres:5432",
+      APP_ENV: prod                                                       # not localhost:5434
+    volumes:
+      - ./data:/app/data            # the datasets (and results) from your disk
+      - ./configs:/app/configs:ro   # the run presets (read-only)
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+
+  api:
+    <<: *backend
+    command: ["uvicorn", "rag_eval.api.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully   # tables first, then the API
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # The slim Python image has no curl, so Python itself asks /health.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  worker:
+    <<: *backend
+    command: ["arq", "rag_eval.worker.tasks.WorkerSettings"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    profiles: ["app"]
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8001   # as seen from YOUR browser
+    image: rag-eval-frontend
+    ports:
+      - "5173:80"     # same address as `make dashboard`, so CORS needs no change
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   postgres_data:

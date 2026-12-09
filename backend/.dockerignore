@@ -1,0 +1,9 @@
+# Files Docker must NOT copy into the image: local environments, caches and secrets.
+.venv
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+.env
+.env.*

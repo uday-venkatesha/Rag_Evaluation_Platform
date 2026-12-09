@@ -14,7 +14,7 @@ UV := cd $(BACKEND) && uv run
 .PHONY: help install lint format typecheck test test-integration check doctor hooks dataset \
         up down migrate migration db-shell ingest ingest-dry-run \
         eval-retrieval results ask ask-sample eval-generation eval runs compare resume api worker \
-        dashboard-install dashboard dashboard-check
+        dashboard-install dashboard dashboard-check gate stack stack-setup stack-down stack-logs
 
 help:  ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}'
@@ -109,6 +109,9 @@ resume:  ## Continue an interrupted run: make resume RUN=3f2a
 api:  ## Start the web API (docs at http://localhost:8001/docs); needs `make up`
 	$(UV) uvicorn rag_eval.api.main:app --reload --port 8001
 
+gate:  ## Quality gate: 20 questions vs the limits in configs/quality-gate/ (~$0.015). RUN=<id> to check a run
+	$(UV) python -m rag_eval.evaluation.quality_gate $(if $(RUN),--run $(RUN),)
+
 worker:  ## Start the background worker that executes queued runs; needs `make up`
 	$(UV) arq rag_eval.worker.tasks.WorkerSettings
 
@@ -122,3 +125,21 @@ dashboard:  ## Start the dashboard on http://localhost:5173 (needs `make api` an
 
 dashboard-check:  ## Lint, type-check and build the dashboard
 	cd frontend && npm run lint && npm run build
+
+# ---------- Everything in Docker (Phase 12) ----------
+# The same system, but api + worker + dashboard run in containers too.
+# Needs only Docker and a .env file with your keys (cp .env.example .env).
+COMPOSE_APP := docker compose --profile app
+
+stack:  ## Build and start EVERYTHING in Docker: dashboard http://localhost:5173, API :8001
+	$(COMPOSE_APP) up -d --build --wait
+
+stack-setup:  ## (once, after `make stack`) download SQuAD + ingest, inside Docker (~$0.01)
+	$(COMPOSE_APP) run --rm worker python -m rag_eval.data.squad_loader --num-questions 200 --seed 42
+	$(COMPOSE_APP) run --rm worker python -m rag_eval.rag.ingest --chunk-size $(CHUNK_SIZE) --chunk-overlap $(CHUNK_OVERLAP)
+
+stack-logs:  ## Follow the logs of the api and worker containers (Ctrl+C to stop)
+	$(COMPOSE_APP) logs -f api worker
+
+stack-down:  ## Stop everything (your data is kept)
+	$(COMPOSE_APP) down
